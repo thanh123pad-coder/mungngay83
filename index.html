@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>8/3 💖</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;height:100vh;overflow:hidden;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+      background: radial-gradient(1200px 800px at 25% 15%, #ffe3f0 0%, transparent 60%),
+                  radial-gradient(1000px 700px at 80% 55%, #e7e4ff 0%, transparent 60%),
+                  linear-gradient(#fff6fb,#ffffff);
+    }
+    #hint{
+      position:fixed; top:18px; left:0; right:0;
+      text-align:center; font-weight:900; color:#ff2f7a;
+      font-size:clamp(18px,2.4vw,28px);
+      text-shadow:0 10px 28px #ff2f7a22;
+      z-index:10; user-select:none; pointer-events:none;
+    }
+
+    /* Hoa (ảnh) */
+    #flowerWrap{
+      position:fixed; left:50%; top:36%;
+      transform:translate(-50%,-50%);
+      z-index:9;
+      cursor:pointer;
+      user-select:none;
+      filter: drop-shadow(0 14px 22px #0002);
+      animation: float 1.8s ease-in-out infinite alternate;
+    }
+    #flowerImg{
+      width:min(170px, 40vw);
+      height:auto;
+      display:block;
+    }
+    @keyframes float{
+      from{transform:translate(-50%,-50%)}
+      to{transform:translate(-50%,-58%)}
+    }
+
+    #shin{
+      position:fixed; left:8px; bottom:0;
+      width:min(240px,42vw);
+      display:none; z-index:8;
+      filter: drop-shadow(0 14px 22px #0002);
+      user-select:none; pointer-events:none;
+    }
+
+    /* Tim bay */
+    .heart{
+      position:fixed;
+      width:12px;height:12px;
+      transform: rotate(45deg);
+      z-index:7;
+      pointer-events:none;
+      filter: drop-shadow(0 10px 14px #0002);
+      background: #ff3b7a;
+      will-change: transform, opacity, left, top;
+    }
+    .heart::before,.heart::after{
+      content:"";
+      position:absolute; width:12px;height:12px;
+      border-radius:50%; background:inherit;
+    }
+    .heart::before{ left:-6px; top:0; }
+    .heart::after{ left:0; top:-6px; }
+
+    /* Vùng chữ */
+    #textBox{
+      position:fixed;
+      left:280px; right:36px;
+      top:110px; bottom:60px;
+      z-index:3;
+      display:flex;
+      align-items:flex-start;
+      justify-content:flex-start;
+      pointer-events:none;
+    }
+    #text{
+      white-space:pre-wrap;
+      font-weight:850;
+      color:#ff1f6d;
+      text-shadow:0 10px 26px #ff1f6d18;
+      font-size:clamp(16px, 2.1vw, 28px);
+      line-height:1.55;
+      max-width:100%;
+    }
+    @media (max-width:720px){
+      #textBox{ left:22px; right:18px; top:98px; }
+      #shin{ width:min(200px,50vw); }
+    }
+
+    /* Hoa rơi nhỏ mờ */
+    canvas#petals{
+      position:fixed; inset:0;
+      z-index:2;
+      pointer-events:none;
+    }
+
+    /* Thông báo nhỏ nếu nhạc bị chặn */
+    #audioNote{
+      position:fixed;
+      left:14px; bottom:14px;
+      z-index:11;
+      background:#ffffffb8;
+      border:1px solid #00000012;
+      backdrop-filter: blur(8px);
+      padding:8px 10px;
+      border-radius:12px;
+      font-size:12px;
+      color:#333;
+      display:none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">Nhấn vào bông hoa để nhận bất ngờ ✨</div>
+
+  <div id="flowerWrap" title="Nhấn vào">
+    <img id="flowerImg" src="hoa.png" alt="flower">
+  </div>
+
+  <img id="shin" src="shin.png" alt="Shin" />
+
+  <audio id="bgm" src="dvte.mp3" loop preload="auto"></audio>
+  <div id="audioNote">Nếu chưa nghe nhạc: bấm lại vào màn hình 1 lần 🎵</div>
+
+  <canvas id="petals"></canvas>
+
+  <div id="textBox">
+    <div id="text"></div>
+  </div>
+
+<script>
+  // ===== NỘI DUNG =====
+  const fullText =
+`Chúc em yêu 8/3 thật nhiều niềm vui, luôn xinh đẹp, luôn rạng rỡ và lúc nào cũng cười thật tươi.
+Mong rằng anh sẽ luôn là người mang lại hạnh phúc cho em. Yêu em.`;
+
+  const flowerWrap = document.getElementById("flowerWrap");
+  const shin   = document.getElementById("shin");
+  const hint   = document.getElementById("hint");
+  const textEl = document.getElementById("text");
+  const textBox= document.getElementById("textBox");
+  const bgm    = document.getElementById("bgm");
+  const audioNote = document.getElementById("audioNote");
+
+  // ===== PETALS (hoa rơi nhỏ mờ) =====
+  const pcan = document.getElementById("petals");
+  const pctx = pcan.getContext("2d");
+  let W=0,H=0,DPR=1;
+  let petals = [];
+
+  function resize(){
+    DPR = Math.max(1, Math.min(2, devicePixelRatio||1));
+    W = innerWidth; H = innerHeight;
+    pcan.width = Math.floor(W*DPR);
+    pcan.height= Math.floor(H*DPR);
+    pcan.style.width = W+"px";
+    pcan.style.height= H+"px";
+    pctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  addEventListener("resize", resize);
+  resize();
+
+  function spawnPetal(){
+    petals.push({
+      x: Math.random()*W,
+      y: -20 - Math.random()*H*0.2,
+      r: 2 + Math.random()*4,
+      vy: 0.7 + Math.random()*1.4,
+      vx: -0.5 + Math.random()*1.0,
+      rot: Math.random()*Math.PI*2,
+      vr: (-0.03 + Math.random()*0.06),
+      a: 0.06 + Math.random()*0.16 // mờ
+    });
+  }
+  for(let i=0;i<70;i++) spawnPetal();
+
+  function drawPetals(){
+    pctx.clearRect(0,0,W,H);
+    for(const f of petals){
+      f.x += f.vx;
+      f.y += f.vy;
+      f.rot += f.vr;
+      f.x += Math.sin((f.y/90) + f.rot) * 0.18;
+
+      pctx.save();
+      pctx.translate(f.x, f.y);
+      pctx.rotate(f.rot);
+      pctx.globalAlpha = f.a;
+      pctx.fillStyle = "#ff7fb1";
+      pctx.beginPath();
+      pctx.ellipse(0,0, f.r*1.9, f.r, 0, 0, Math.PI*2);
+      pctx.fill();
+      pctx.restore();
+
+      if(f.y > H+30){
+        f.y = -30;
+        f.x = Math.random()*W;
+      }
+      if(f.x < -30) f.x = W+30;
+      if(f.x > W+30) f.x = -30;
+    }
+    requestAnimationFrame(drawPetals);
+  }
+  drawPetals();
+
+  // ===== TẠO "ĐƯỜNG ĐI" TRÁI->PHẢI, XUỐNG DÒNG =====
+  function buildCharPositions(){
+    const box = textBox.getBoundingClientRect();
+
+    const cs = getComputedStyle(textEl);
+    const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const fontSize = parseFloat(cs.fontSize);
+    const lineHeight = parseFloat(cs.lineHeight) || (fontSize*1.55);
+
+    const mcan = document.createElement("canvas");
+    const mctx = mcan.getContext("2d");
+    mctx.font = font;
+
+    const left = box.left;
+    const top  = box.top;
+    const maxW = box.width;
+
+    const positions = [];
+    let x = 0;
+    let y = 0;
+
+    for(let i=0;i<fullText.length;i++){
+      const ch = fullText[i];
+
+      if(ch === "\n"){
+        x = 0;
+        y += lineHeight;
+        positions.push({ x:left + x, y:top + y, i, ch });
+        continue;
+      }
+
+      const w = mctx.measureText(ch).width;
+
+      if(x + w > maxW && ch !== " "){
+        x = 0;
+        y += lineHeight;
+      }
+
+      const px = left + x + w*0.55;
+      const py = top  + y + lineHeight*0.55;
+
+      positions.push({ x:px, y:py, i, ch });
+
+      x += w;
+    }
+
+    return positions;
+  }
+
+  // ===== TIM (nhiều viên) =====
+  function createHeart(size=12){
+    const h = document.createElement("div");
+    h.className = "heart";
+    h.style.width = size+"px";
+    h.style.height= size+"px";
+    h.style.setProperty("--s", size);
+    h.style.background = `hsl(${340 + Math.random()*16} 100% 62%)`;
+    document.body.appendChild(h);
+    return h;
+  }
+
+  function sleep(ms){ return new Promise(r=>setTimeout(r, Math.max(0,ms))); }
+
+  function animateTo(el, x1,y1,x2,y2,dur){
+    el.style.left = x1 + "px";
+    el.style.top  = y1 + "px";
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+
+    return new Promise(resolve=>{
+      const anim = el.animate([
+        { transform:`translate(0px,0px) rotate(45deg) scale(0.9)`, opacity:1 },
+        { transform:`translate(${dx}px,${dy}px) rotate(45deg) scale(1.05)`, opacity:1 }
+      ], { duration:dur, easing:"cubic-bezier(.2,.9,.1,1)", fill:"forwards" });
+
+      anim.onfinish = () => {
+        el.style.left = x2 + "px";
+        el.style.top  = y2 + "px";
+        el.getAnimations().forEach(a=>a.cancel());
+        resolve();
+      };
+    });
+  }
+
+  // bắn 1 tim từ Shin lên điểm hiện tại (hiệu ứng bắn)
+  function shootHeart(fromX, fromY, toX, toY){
+    const size = 9 + Math.random()*7;
+    const h = createHeart(size);
+
+    h.style.left = fromX + "px";
+    h.style.top  = fromY + "px";
+
+    const dx = toX - fromX + (Math.random()*10-5);
+    const dy = toY - fromY + (Math.random()*10-5);
+    const dur = 260 + Math.random()*220;
+
+    const anim = h.animate([
+      { transform:`translate(0,0) rotate(45deg) scale(0.7)`, opacity:1 },
+      { transform:`translate(${dx}px,${dy}px) rotate(45deg) scale(1.1)`, opacity:0.95 }
+    ], { duration:dur, easing:"cubic-bezier(.15,.9,.1,1)", fill:"forwards" });
+
+    anim.onfinish = () => h.remove();
+  }
+
+  // ===== CHẠY HIỆU ỨNG =====
+  let running = false;
+
+  async function start(){
+    if(running) return;
+    running = true;
+
+    // play nhạc (autoplay thường bị chặn, nhưng click là ok)
+    try{
+      bgm.volume = 0.8;
+      await bgm.play();
+      audioNote.style.display = "none";
+    }catch{
+      audioNote.style.display = "block";
+    }
+
+    flowerWrap.style.display = "none";
+    shin.style.display = "block";
+    hint.textContent = "💖";
+
+    textEl.textContent = "";
+
+    const sr = shin.getBoundingClientRect();
+    const gunX = sr.left + Math.min(150, sr.width*0.62);
+    const gunY = sr.top  + Math.min(140, sr.height*0.55);
+
+    const positions = buildCharPositions();
+
+    // Tăng tốc độ (nhanh hơn)
+    const perChar = 9;   // ms
+    const flyDur  = 140; // ms
+
+    let shown = 0;
+    let curX = gunX, curY = gunY;
+
+    // 1 tim dẫn đường (cursor)
+    const cursor = createHeart(14);
+    cursor.style.left = curX + "px";
+    cursor.style.top  = curY + "px";
+
+    for(let idx=0; idx<positions.length; idx++){
+      const {x,y,i,ch} = positions[idx];
+
+      // Trong lúc cursor di chuyển, bắn thêm tim “phụ”
+      // (bắn nhiều hơn ở chữ, ít hơn ở khoảng trắng)
+      const shots = (ch === " " || ch === "\n") ? 1 : 3;
+      for(let s=0; s<shots; s++){
+        shootHeart(gunX, gunY, x, y);
+      }
+
+      await animateTo(cursor, curX, curY, x, y, flyDur);
+      curX = x; curY = y;
+
+      shown = i + 1;
+      textEl.textContent = fullText.slice(0, shown);
+
+      // nhanh hơn khi gặp khoảng trắng
+      const extra = (ch === " " ? 4 : 0);
+      await sleep(perChar - extra);
+    }
+
+    hint.textContent = "Chúc mừng 8/3 💖";
+
+    // cursor đập nhịp
+    cursor.animate([
+      { transform:"rotate(45deg) scale(1)" },
+      { transform:"rotate(45deg) scale(1.18)" },
+      { transform:"rotate(45deg) scale(1)" }
+    ], {duration:800, iterations:Infinity});
+  }
+  // sau khi chạy xong hiệu ứng
+setTimeout(() => {
+  window.location.href = nextPage;
+}, 40000);
+
+  flowerWrap.addEventListener("click", start);
+
+  // nếu nhạc bị chặn, click màn hình sẽ play lại
+  addEventListener("pointerdown", async () => {
+    if(running && bgm.paused){
+      try{ await bgm.play(); audioNote.style.display="none"; }catch{}
+    }
+  });
+  // link cần chuyển
+const nextPage = "https://lovecodes2.vercel.app/HeartBeatz/myheart.html?id=N4IgtgpgzlCGDm0QC4DaJC8G4NJ2CCA7ACwAIBPAK4FciIwjt6sQBdAGhAEswEk0QCAXfgAcoyAPRj2AOnYAjWVIDGAezEAxACwAPABoAOAKwAZAGxi9ABg2KAnADNFdgLQBmCIo1ONGkwCYnNoqyngAmIXYAjHY2GnZ6si4GUkJ48MxsBBCwAE78AMLKADbK2SggAMR20RY2FiBsYBRQ7IplEFJgQi4gAL5AA";
+</script>
+</body>
+</html>
